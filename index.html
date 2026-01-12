@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Estoque de Posts</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .card-transition {
+            transition: all 0.3s ease;
+        }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        /* Estilo para a seleção de ícones */
+        .status-radio:checked + label {
+            background-color: #f3f4f6;
+            border-color: #0ea5e9;
+            transform: scale(1.1);
+        }
+        .status-radio:checked + label i {
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen font-sans">
+
+    <!-- Cabeçalho -->
+    <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <i class="fa-brands fa-instagram text-3xl text-pink-600"></i>
+                <div class="flex flex-col">
+                    <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-pink-500 to-violet-600 leading-none">
+                        Post Tracker
+                    </h1>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                
+                <!-- Seletor de Celular (Profile Switcher) -->
+                <div class="relative">
+                    <button onclick="toggleProfileMenu()" class="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border border-gray-200" id="currentProfileBtn">
+                        <i class="fas fa-mobile-alt text-brand-500"></i>
+                        <span id="currentProfileName">Carregando...</span>
+                        <i class="fas fa-chevron-down text-xs text-gray-400"></i>
+                    </button>
+                    
+                    <!-- Dropdown Menu -->
+                    <div id="profileMenu" class="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-gray-100 hidden z-50 overflow-hidden">
+                        <div class="p-2 border-b border-gray-100 bg-gray-50/50">
+                            <span class="text-xs font-bold text-gray-400 uppercase tracking-wider px-2">Meus Celulares</span>
+                        </div>
+                        <div id="profileList" class="max-h-60 overflow-y-auto">
+                            <!-- Lista gerada via JS -->
+                        </div>
+                        <div class="p-2 border-t border-gray-100 bg-gray-50">
+                            <button onclick="openCreateProfileModal()" class="w-full text-left px-3 py-2 text-sm text-brand-600 hover:bg-brand-50 rounded-lg flex items-center gap-2 font-medium">
+                                <i class="fas fa-plus-circle"></i> Novo Celular
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="h-6 w-px bg-gray-300 mx-1"></div>
+
+                <!-- Botão de Histórico (NOVO) -->
+                <button onclick="openHistoryModal()" class="w-10 h-10 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-brand-600 transition-colors" title="Histórico de Trabalho">
+                    <i class="fas fa-history text-xl"></i>
+                </button>
+
+                <!-- Botão de Configurações / Backup -->
+                <button onclick="openModal('settingsModal')" class="w-10 h-10 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-brand-600 transition-colors" title="Configurações e Backup">
+                    <i class="fas fa-cog text-xl"></i>
+                </button>
+
+                <button onclick="openCreateNicheModal()" class="bg-brand-600 hover:bg-brand-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-md transition-all flex items-center gap-2 hidden sm:flex">
+                    <i class="fas fa-plus"></i> <span>Novo Nicho</span>
+                </button>
+                <!-- Botão Mobile para Novo Nicho -->
+                <button onclick="openCreateNicheModal()" class="bg-brand-600 hover:bg-brand-500 text-white w-10 h-10 rounded-full shadow-md transition-all flex items-center justify-center sm:hidden">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Estado Vazio -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-20 text-center">
+            <div class="bg-gray-100 p-6 rounded-full mb-4">
+                <i class="fas fa-layer-group text-4xl text-gray-400"></i>
+            </div>
+            <h2 class="text-xl font-semibold mb-2">Nenhum nicho neste celular</h2>
+            <p class="text-gray-500 mb-6 max-w-md">Comece adicionando um nicho para organizar suas contas neste aparelho.</p>
+            <div class="flex gap-4 justify-center">
+                <button onclick="openCreateNicheModal()" class="text-brand-600 font-medium hover:underline">Criar Nicho</button>
+            </div>
+        </div>
+
+        <!-- Grid de Nichos -->
+        <div id="nichesContainer" class="space-y-8">
+            <!-- Os nichos serão renderizados aqui via JavaScript -->
+        </div>
+
+    </main>
+
+    <!-- Modal de Histórico (NOVO) -->
+    <div id="historyModal" class="fixed inset-0 bg-black/50 z-[75] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 transform transition-all scale-100 flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
+                <div>
+                    <h3 class="text-xl font-bold flex items-center gap-2 text-gray-800">
+                        <i class="fas fa-clock-rotate-left text-brand-500"></i> Histórico de Produção
+                    </h3>
+                    <p class="text-xs text-gray-500 mt-1">Registro de reabastecimentos neste celular.</p>
+                </div>
+                <button onclick="closeModal('historyModal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div id="historyContent" class="overflow-y-auto flex-1 pr-2 space-y-6">
+                <!-- Conteúdo gerado dinamicamente -->
+                <div class="text-center py-10 text-gray-400 italic">
+                    Nenhum registro de atividade ainda.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação Genérico -->
+    <div id="confirmationModal" class="fixed inset-0 bg-black/50 z-[90] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6 transform transition-all scale-100 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-500 flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-exclamation-triangle text-xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 mb-2">Tem certeza?</h3>
+            <p class="text-sm text-gray-500 mb-6" id="confirmationMessage">Essa ação não pode ser desfeita.</p>
+            
+            <div class="flex justify-center gap-3">
+                <button onclick="closeModal('confirmationModal')" class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg text-sm font-medium">Cancelar</button>
+                <button id="confirmActionBtn" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium shadow-md">Sim, confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Novo/Editar Celular (Profile) -->
+    <div id="profileModal" class="fixed inset-0 bg-black/50 z-[80] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6 transform transition-all scale-100">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold" id="profileModalTitle">Novo Celular</h3>
+                <button onclick="closeModal('profileModal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSaveProfile(event)">
+                <input type="hidden" id="profileIdInput"> 
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Nome do Aparelho</label>
+                    <input type="text" id="profileNameInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" placeholder="Ex: iPhone Pessoal, Android Trabalho" required>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('profileModal')" class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-brand-600 text-white rounded-lg hover:bg-brand-500">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Compartilhar Nicho -->
+    <div id="shareNicheModal" class="fixed inset-0 bg-black/50 z-[65] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6 transform transition-all scale-100">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold">Compartilhar Nicho</h3>
+                <button onclick="closeModal('shareNicheModal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form onsubmit="handleShareNiche(event)">
+                <input type="hidden" id="shareNicheIdInput">
+                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 mb-4">
+                    <p class="text-sm text-blue-700">Isso criará uma cópia do nicho e todas as suas contas no celular selecionado.</p>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Enviar para qual Celular?</label>
+                    <select id="shareTargetProfileSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none bg-white">
+                        <!-- Options geradas via JS -->
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('shareNicheModal')" class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-brand-600 text-white rounded-lg hover:bg-brand-500 flex items-center gap-2">
+                        <i class="fas fa-share"></i> Enviar Cópia
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Configurações & Backup -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/50 z-[70] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 transform transition-all scale-100">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold flex items-center gap-2">
+                    <i class="fas fa-database text-brand-600"></i> Backup Geral
+                </h3>
+                <button onclick="closeModal('settingsModal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <p class="text-sm text-gray-500 bg-yellow-50 p-3 rounded border border-yellow-100">
+                    <i class="fas fa-info-circle text-yellow-500"></i> O backup inclui <strong>todos</strong> os celulares e contas cadastrados.
+                </p>
+
+                <!-- Card Exportar -->
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 hover:border-brand-200 transition-colors">
+                    <div class="flex items-start gap-4">
+                        <div class="bg-blue-100 p-3 rounded-full text-blue-600">
+                            <i class="fas fa-download text-xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="font-bold text-gray-800">Baixar Backup Completo</h4>
+                            <p class="text-sm text-gray-500 mb-3">Salve tudo em um arquivo seguro.</p>
+                            <button onclick="exportData()" class="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded hover:bg-gray-50 font-medium shadow-sm">
+                                Fazer Download (.json)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Importar -->
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 hover:border-brand-200 transition-colors">
+                    <div class="flex items-start gap-4">
+                        <div class="bg-green-100 p-3 rounded-full text-green-600">
+                            <i class="fas fa-upload text-xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="font-bold text-gray-800">Restaurar Backup</h4>
+                            <p class="text-sm text-gray-500 mb-3">Recuperar dados de um arquivo.</p>
+                            
+                            <label for="backupInput" class="inline-block cursor-pointer text-sm bg-brand-600 text-white px-3 py-1.5 rounded hover:bg-brand-500 font-medium shadow-sm transition-colors">
+                                Selecionar Arquivo
+                            </label>
+                            <input type="file" id="backupInput" class="hidden" accept=".json" onchange="importData(this)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Criar/Editar Nicho -->
+    <div id="nicheModal" class="fixed inset-0 bg-black/50 z-[60] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 transform transition-all scale-100">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold" id="nicheModalTitle">Adicionar Novo Nicho</h3>
+                <button onclick="closeModal('nicheModal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSaveNiche(event)">
+                <input type="hidden" id="nicheIdInput">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Nome do Nicho</label>
+                    <input type="text" id="nicheNameInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" placeholder="Ex: Saúde e Bem-estar" required>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('nicheModal')" class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-brand-600 text-white rounded-lg hover:bg-brand-500">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Adicionar Conta -->
+    <div id="accountModal" class="fixed inset-0 bg-black/50 z-[60] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold" id="accountModalTitle">Adicionar Conta</h3>
+                <button onclick="closeModal('accountModal')" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSaveAccount(event)">
+                <input type="hidden" id="accountNicheId">
+                <input type="hidden" id="accountId">
+                
+                <!-- Upload Foto -->
+                <div class="flex flex-col items-center mb-6">
+                    <div class="relative group cursor-pointer w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-2 border-dashed border-gray-300 hover:border-brand-500 transition-colors">
+                        <img id="previewAvatar" src="" class="w-full h-full object-cover hidden">
+                        <div id="avatarPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-400">
+                            <i class="fas fa-camera text-2xl mb-1"></i>
+                            <span class="text-xs">Foto</span>
+                        </div>
+                        <input type="file" id="accountImageInput" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleImagePreview(this)">
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">Toque para adicionar/alterar foto</p>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-1">Nome da Conta (@)</label>
+                    <input type="text" id="accountNameInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none" placeholder="@usuario" required>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <!-- Seção Posts/Carrossel -->
+                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-100">
+                        <h4 class="text-xs font-bold text-gray-500 uppercase mb-2 flex items-center gap-1">
+                            <i class="fas fa-images"></i> Posts / Carrosséis
+                        </h4>
+                        <div class="mb-3">
+                            <label class="block text-xs font-medium mb-1 text-gray-600">Estoque Atual</label>
+                            <input type="number" id="accountPostsInput" min="0" class="w-full px-2 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-brand-500 outline-none text-sm font-semibold" placeholder="0">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium mb-1 text-gray-600">Saída p/ Dia</label>
+                            <input type="number" id="accountRateInput" min="0" step="0.1" class="w-full px-2 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-brand-500 outline-none text-sm" placeholder="1">
+                        </div>
+                    </div>
+
+                    <!-- Seção Reels -->
+                    <div class="bg-pink-50 p-3 rounded-lg border border-pink-100">
+                        <h4 class="text-xs font-bold text-pink-500 uppercase mb-2 flex items-center gap-1">
+                            <i class="fas fa-video"></i> Reels / Vídeos
+                        </h4>
+                        <div class="mb-3">
+                            <label class="block text-xs font-medium mb-1 text-gray-600">Estoque Atual</label>
+                            <input type="number" id="accountReelsInput" min="0" class="w-full px-2 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-pink-500 outline-none text-sm font-semibold" placeholder="0">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium mb-1 text-gray-600">Saída p/ Dia</label>
+                            <input type="number" id="accountReelsRateInput" min="0" step="0.1" class="w-full px-2 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-pink-500 outline-none text-sm" placeholder="0.5">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Seção de Marcação/Status -->
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2">Marcação / Status</label>
+                    <div class="flex flex-wrap gap-2 justify-center bg-gray-50 p-3 rounded-lg border border-gray-100">
+                        
+                        <!-- Opção Nenhuma -->
+                        <div class="relative">
+                            <input type="radio" name="accountStatus" id="status_none" value="" class="status-radio sr-only" checked>
+                            <label for="status_none" class="flex items-center justify-center w-10 h-10 rounded-full border-2 border-transparent bg-white text-gray-300 hover:bg-gray-100 cursor-pointer transition-all" title="Sem marcação">
+                                <i class="fas fa-ban"></i>
+                            </label>
+                        </div>
+
+                        <!-- Opção Verificado -->
+                        <div class="relative">
+                            <input type="radio" name="accountStatus" id="status_verified" value="verified" class="status-radio sr-only">
+                            <label for="status_verified" class="flex items-center justify-center w-10 h-10 rounded-full border-2 border-transparent bg-white text-blue-500 hover:bg-blue-50 cursor-pointer transition-all" title="Verificado">
+                                <i class="fas fa-check-circle text-lg"></i>
+                            </label>
+                        </div>
+
+                        <!-- Opção Atenção -->
+                        <div class="relative">
+                            <input type="radio" name="accountStatus" id="status_warning" value="warning" class="status-radio sr-only">
+                            <label for="status_warning" class="flex items-center justify-center w-10 h-10 rounded-full border-2 border-transparent bg-white text-yellow-500 hover:bg-yellow-50 cursor-pointer transition-all" title="Atenção">
+                                <i class="fas fa-exclamation-triangle text-lg"></i>
+                            </label>
+                        </div>
+
+                        <!-- Opção VIP/Destaque -->
+                        <div class="relative">
+                            <input type="radio" name="accountStatus" id="status_star" value="star" class="status-radio sr-only">
+                            <label for="status_star" class="flex items-center justify-center w-10 h-10 rounded-full border-2 border-transparent bg-white text-amber-400 hover:bg-amber-50 cursor-pointer transition-all" title="Destaque">
+                                <i class="fas fa-star text-lg"></i>
+                            </label>
+                        </div>
+
+                        <!-- Opção Bloqueado/Erro -->
+                        <div class="relative">
+                            <input type="radio" name="accountStatus" id="status_error" value="error" class="status-radio sr-only">
+                            <label for="status_error" class="flex items-center justify-center w-10 h-10 rounded-full border-2 border-transparent bg-white text-red-500 hover:bg-red-50 cursor-pointer transition-all" title="Problema/Bloqueado">
+                                <i class="fas fa-times-circle text-lg"></i>
+                            </label>
+                        </div>
+                        
+                         <!-- Opção Crescimento -->
+                         <div class="relative">
+                            <input type="radio" name="accountStatus" id="status_growth" value="growth" class="status-radio sr-only">
+                            <label for="status_growth" class="flex items-center justify-center w-10 h-10 rounded-full border-2 border-transparent bg-white text-green-500 hover:bg-green-50 cursor-pointer transition-all" title="Em Alta">
+                                <i class="fas fa-arrow-trend-up text-lg"></i>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nova Seção: Notas/Lembretes -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-1">Nota / Lembrete</label>
+                    <textarea id="accountNotesInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none text-sm" rows="3" placeholder="Ex: Cliente prefere posts às 18h..."></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('accountModal')" class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 bg-brand-600 text-white rounded-lg hover:bg-brand-500">Salvar Conta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- JavaScript Lógica -->
+    <script>
+        // --- Estado Global ---
+        let appData = {
+            currentProfileId: null,
+            profiles: []
+        };
+        
+        // --- Inicialização ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            
+            // Fecha menu se clicar fora
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('profileMenu');
+                const btn = document.getElementById('currentProfileBtn');
+                
+                if (!menu.classList.contains('hidden') && !menu.contains(e.target) && !btn.contains(e.target)) {
+                    menu.classList.add('hidden');
+                }
+            });
+
+            processAutoDecay(); 
+            renderApp();
+            updateProfileUI();
+        });
+
+        // --- Helper: Obter Perfil Atual ---
+        function getCurrentProfile() {
+            if (!appData.profiles || appData.profiles.length === 0) return null;
+            
+            let profile = appData.profiles.find(p => p.id === appData.currentProfileId);
+            
+            if (!profile && appData.profiles.length > 0) {
+                profile = appData.profiles[0];
+                appData.currentProfileId = profile.id;
+            }
+            
+            // Garante que o array de histórico existe
+            if (profile && !profile.history) {
+                profile.history = [];
+            }
+            
+            return profile;
+        }
+
+        // --- Gerenciamento de Dados (LocalStorage) ---
+        function saveData() {
+            localStorage.setItem('instaTrackerData', JSON.stringify(appData));
+            renderApp();
+            updateProfileUI();
+        }
+
+        function loadData() {
+            const data = localStorage.getItem('instaTrackerData');
+            if (data) {
+                try {
+                    const parsed = JSON.parse(data);
+                    
+                    if (parsed.niches && Array.isArray(parsed.niches) && !parsed.profiles) {
+                        const newId = Date.now().toString();
+                        appData = {
+                            currentProfileId: newId,
+                            profiles: [
+                                {
+                                    id: newId,
+                                    name: "Celular Principal",
+                                    niches: parsed.niches,
+                                    history: []
+                                }
+                            ]
+                        };
+                        saveData(); 
+                    } else if (parsed.profiles && Array.isArray(parsed.profiles)) {
+                        appData = parsed;
+                        if (appData.profiles.length === 0) {
+                            initDefaultProfile();
+                        }
+                    } else {
+                        initDefaultProfile();
+                    }
+                } catch (e) {
+                    console.error("Erro ao carregar dados", e);
+                    initDefaultProfile();
+                }
+            } else {
+                initDefaultProfile();
+            }
+        }
+
+        function initDefaultProfile() {
+            const newId = Date.now().toString();
+            appData = {
+                currentProfileId: newId,
+                profiles: [
+                    { id: newId, name: "Celular 1", niches: [], history: [] }
+                ]
+            };
+            saveData();
+        }
+
+        // --- Lógica de Histórico (NOVO) ---
+        function logAction(profile, accountName, type, amount) {
+            if (amount <= 0) return;
+            
+            const record = {
+                id: Date.now().toString() + Math.random().toString(),
+                date: new Date().toISOString(),
+                accountName: accountName,
+                type: type,
+                amount: amount
+            };
+            
+            if (!profile.history) profile.history = [];
+            profile.history.push(record);
+        }
+
+        function openHistoryModal() {
+            const profile = getCurrentProfile();
+            if (!profile) return;
+            
+            const container = document.getElementById('historyContent');
+            container.innerHTML = '';
+            
+            if (!profile.history || profile.history.length === 0) {
+                container.innerHTML = '<div class="text-center py-10 text-gray-400 italic">Nenhum registro de atividade ainda.</div>';
+                openModal('historyModal');
+                return;
+            }
+
+            // Ordenar por data decrescente
+            const sortedHistory = [...profile.history].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            // Agrupar por Mês/Ano
+            const groups = {};
+            sortedHistory.forEach(item => {
+                const date = new Date(item.date);
+                const key = date.toLocaleString('pt-BR', { month: 'long', year: 'numeric' });
+                if (!groups[key]) groups[key] = { items: [], totalPosts: 0, totalReels: 0 };
+                groups[key].items.push(item);
+                if (item.type === 'Posts') groups[key].totalPosts += item.amount;
+                if (item.type === 'Reels') groups[key].totalReels += item.amount;
+            });
+
+            // Renderizar
+            Object.keys(groups).forEach(key => {
+                const group = groups[key];
+                const groupEl = document.createElement('div');
+                groupEl.className = "mb-6";
+                
+                let listHtml = group.items.map(item => {
+                    const dateStr = new Date(item.date).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'});
+                    const icon = item.type === 'Posts' ? 'fa-images text-blue-500' : 'fa-video text-pink-500';
+                    return `
+                        <div class="flex justify-between items-center text-sm py-2 border-b border-gray-50 last:border-0">
+                            <div class="flex items-center gap-3">
+                                <span class="text-gray-400 font-mono text-xs">${dateStr}</span>
+                                <span class="font-medium text-gray-700">${item.accountName}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-gray-800">+${item.amount}</span>
+                                <i class="fas ${icon} text-xs"></i>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                groupEl.innerHTML = `
+                    <div class="bg-gray-50 rounded-lg p-3 mb-2 flex justify-between items-center border border-gray-200">
+                        <h4 class="font-bold text-gray-700 capitalize">${key}</h4>
+                        <div class="text-xs flex gap-3">
+                            ${group.totalPosts > 0 ? `<span class="bg-blue-100 text-blue-700 px-2 py-1 rounded font-bold"><i class="fas fa-images mr-1"></i> ${group.totalPosts}</span>` : ''}
+                            ${group.totalReels > 0 ? `<span class="bg-pink-100 text-pink-700 px-2 py-1 rounded font-bold"><i class="fas fa-video mr-1"></i> ${group.totalReels}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="pl-2">
+                        ${listHtml}
+                    </div>
+                `;
+                container.appendChild(groupEl);
+            });
+
+            openModal('historyModal');
+        }
+
+        // --- Lógica de Perfis (Celulares) ---
+        function toggleProfileMenu() {
+            const menu = document.getElementById('profileMenu');
+            menu.classList.toggle('hidden');
+            renderProfileList();
+        }
+
+        function renderProfileList() {
+            const listEl = document.getElementById('profileList');
+            listEl.innerHTML = '';
+            
+            appData.profiles.forEach(profile => {
+                const isActive = profile.id === appData.currentProfileId;
+                const item = document.createElement('div');
+                item.className = `px-3 py-2 flex justify-between items-center group ${isActive ? 'bg-brand-50' : 'hover:bg-gray-50'}`;
+                
+                const nameDiv = document.createElement('div');
+                nameDiv.className = `flex-1 flex items-center gap-2 cursor-pointer ${isActive ? 'text-brand-700' : 'text-gray-700'}`;
+                nameDiv.onclick = () => switchProfile(profile.id);
+                nameDiv.innerHTML = `
+                    <i class="fas ${isActive ? 'fa-mobile-screen-button' : 'fa-mobile-alt'} ${isActive ? 'text-brand-500' : 'text-gray-400'}"></i>
+                    <span class="text-sm font-medium truncate max-w-[120px]">${profile.name}</span>
+                    ${isActive ? '<i class="fas fa-check text-brand-500 text-xs"></i>' : ''}
+                `;
+
+                const actionsDiv = document.createElement('div');
+                actionsDiv.className = "flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity";
+                
+                actionsDiv.innerHTML = `
+                    <button onclick="openEditProfileModal('${profile.id}')" class="p-1.5 text-gray-400 hover:text-brand-600 hover:bg-white rounded transition-colors" title="Editar Nome">
+                        <i class="fas fa-pen text-xs"></i>
+                    </button>
+                    ${appData.profiles.length > 1 ? `
+                    <button onclick="deleteProfile('${profile.id}')" class="p-1.5 text-gray-400 hover:text-red-500 hover:bg-white rounded transition-colors" title="Apagar Celular">
+                        <i class="fas fa-trash text-xs"></i>
+                    </button>` : ''}
+                `;
+
+                item.appendChild(nameDiv);
+                item.appendChild(actionsDiv);
+                listEl.appendChild(item);
+            });
+        }
+
+        function updateProfileUI() {
+            const current = getCurrentProfile();
+            if (current) {
+                document.getElementById('currentProfileName').innerText = current.name;
+            }
+        }
+
+        function switchProfile(id) {
+            appData.currentProfileId = id;
+            document.getElementById('profileMenu').classList.add('hidden');
+            saveData();
+            renderApp();
+            updateProfileUI();
+        }
+
+        function openCreateProfileModal() {
+            document.getElementById('profileMenu').classList.add('hidden');
+            document.getElementById('profileModalTitle').innerText = 'Novo Celular';
+            document.getElementById('profileIdInput').value = '';
+            document.getElementById('profileNameInput').value = '';
+            openModal('profileModal');
+        }
+
+        function openEditProfileModal(id) {
+            const profile = appData.profiles.find(p => p.id === id);
+            if (!profile) return;
+            
+            document.getElementById('profileMenu').classList.add('hidden');
+            document.getElementById('profileModalTitle').innerText = 'Editar Celular';
+            document.getElementById('profileIdInput').value = id;
+            document.getElementById('profileNameInput').value = profile.name;
+            openModal('profileModal');
+        }
+
+        function handleSaveProfile(e) {
+            e.preventDefault();
+            const name = document.getElementById('profileNameInput').value;
+            const id = document.getElementById('profileIdInput').value;
+
+            if (id) {
+                const index = appData.profiles.findIndex(p => p.id === id);
+                if (index > -1) {
+                    appData.profiles[index].name = name;
+                    showToast(`Celular renomeado para "${name}"`);
+                }
+            } else {
+                const newId = Date.now().toString();
+                const newProfile = {
+                    id: newId,
+                    name: name,
+                    niches: [],
+                    history: []
+                };
+                appData.profiles.push(newProfile);
+                appData.currentProfileId = newId; 
+                showToast(`Celular "${name}" criado!`);
+            }
+            
+            saveData();
+            closeModal('profileModal');
+        }
+
+        function deleteProfile(id) {
+            if (appData.profiles.length <= 1) {
+                showToast("Você precisa ter pelo menos um celular.");
+                return;
+            }
+            
+            showConfirmation("Isso apagará este celular, histórico e contas permanentemente.", () => {
+                appData.profiles = appData.profiles.filter(p => p.id !== id);
+                
+                if (appData.currentProfileId === id) {
+                    appData.currentProfileId = appData.profiles[0].id;
+                }
+                saveData();
+                renderProfileList();
+                showToast('Celular excluído.');
+            });
+        }
+
+        // --- SISTEMA DE CONFIRMAÇÃO ---
+        function showConfirmation(message, callback) {
+            document.getElementById('confirmationMessage').innerText = message;
+            const btn = document.getElementById('confirmActionBtn');
+            const newBtn = btn.cloneNode(true);
+            btn.parentNode.replaceChild(newBtn, btn);
+            
+            newBtn.onclick = () => {
+                callback();
+                closeModal('confirmationModal');
+            };
+            
+            openModal('confirmationModal');
+        }
+
+        // --- Compartilhamento de Nichos ---
+        function openShareNicheModal(nicheId) {
+            const currentProfileId = appData.currentProfileId;
+            const otherProfiles = appData.profiles.filter(p => p.id !== currentProfileId);
+
+            if (otherProfiles.length === 0) {
+                showToast("Você precisa ter outro celular criado para compartilhar nichos.");
+                return;
+            }
+
+            document.getElementById('shareNicheIdInput').value = nicheId;
+            const select = document.getElementById('shareTargetProfileSelect');
+            select.innerHTML = '';
+            
+            otherProfiles.forEach(p => {
+                const option = document.createElement('option');
+                option.value = p.id;
+                option.innerText = p.name;
+                select.appendChild(option);
+            });
+
+            openModal('shareNicheModal');
+        }
+
+        function handleShareNiche(e) {
+            e.preventDefault();
+            const nicheId = document.getElementById('shareNicheIdInput').value;
+            const targetProfileId = document.getElementById('shareTargetProfileSelect').value;
+            
+            const currentProfile = getCurrentProfile();
+            const targetProfile = appData.profiles.find(p => p.id === targetProfileId);
+            
+            const originalNiche = currentProfile.niches.find(n => n.id === nicheId);
+
+            if (originalNiche && targetProfile) {
+                const nicheCopy = JSON.parse(JSON.stringify(originalNiche));
+                nicheCopy.id = Date.now().toString();
+                nicheCopy.name = `${nicheCopy.name} (Cópia)`; 
+                nicheCopy.accounts.forEach((acc, index) => {
+                    acc.id = Date.now().toString() + index; 
+                });
+
+                targetProfile.niches.push(nicheCopy);
+                saveData();
+                closeModal('shareNicheModal');
+                showToast(`Nicho enviado para "${targetProfile.name}" com sucesso!`);
+            }
+        }
+
+        // --- BACKUP & RESTAURAÇÃO ---
+        function exportData() {
+            try {
+                const dataStr = JSON.stringify(appData, null, 2);
+                const blob = new Blob([dataStr], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                const date = new Date().toISOString().split('T')[0];
+                a.href = url;
+                a.download = `post-tracker-completo-${date}.json`;
+                
+                document.body.appendChild(a);
+                a.click();
+                
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 100);
+                
+                showToast('Backup completo baixado!');
+            } catch (err) {
+                console.error("Erro no backup:", err);
+                showToast("Erro ao gerar backup.");
+            }
+        }
+
+        function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    let isValid = false;
+                    
+                    if (importedData.profiles && Array.isArray(importedData.profiles)) {
+                        isValid = true;
+                    } else if (importedData.niches && Array.isArray(importedData.niches)) {
+                        isValid = true;
+                        importedData.profiles = [{
+                            id: Date.now().toString(),
+                            name: "Celular Importado",
+                            niches: importedData.niches,
+                            history: []
+                        }];
+                        importedData.currentProfileId = importedData.profiles[0].id;
+                        delete importedData.niches;
+                    }
+
+                    if (!isValid) throw new Error("Formato inválido.");
+
+                    showConfirmation(`Isso substituirá TODOS os celulares e contas atuais pelos do backup. Continuar?`, () => {
+                        appData = importedData;
+                        if (!appData.profiles.find(p => p.id === appData.currentProfileId)) {
+                             if(appData.profiles.length > 0) appData.currentProfileId = appData.profiles[0].id;
+                        }
+                        
+                        saveData();
+                        closeModal('settingsModal');
+                        showToast('Dados restaurados com sucesso!');
+                    });
+
+                } catch (err) {
+                    showToast("Arquivo inválido ou corrompido.");
+                    console.error(err);
+                }
+                input.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // --- Lógica de Decaimento Automático ---
+        function processAutoDecay() {
+            const today = new Date().toISOString().split('T')[0];
+            let dataChanged = false;
+
+            appData.profiles.forEach(profile => {
+                profile.niches.forEach(niche => {
+                    niche.accounts.forEach(account => {
+                        if (!account.lastUpdatedDate) {
+                            account.lastUpdatedDate = today;
+                            if (!account.totalPosts) account.totalPosts = account.postsCount;
+                            if (!account.totalReels) account.totalReels = account.reelsCount || 0;
+                            if (typeof account.reelsCount === 'undefined') account.reelsCount = 0;
+                            if (typeof account.reelsDailyRate === 'undefined') account.reelsDailyRate = 0;
+                            if (typeof account.notes === 'undefined') account.notes = '';
+                            
+                            dataChanged = true;
+                            return;
+                        }
+
+                        if (account.lastUpdatedDate !== today) {
+                            const lastDate = new Date(account.lastUpdatedDate);
+                            const currDate = new Date(today);
+                            const diffTime = Math.abs(currDate - lastDate);
+                            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+
+                            if (diffDays > 0) {
+                                const postsConsumed = diffDays * (account.dailyRate || 0);
+                                account.postsCount = Math.max(0, (account.postsCount || 0) - postsConsumed);
+                                
+                                const reelsConsumed = diffDays * (account.reelsDailyRate || 0);
+                                account.reelsCount = Math.max(0, (account.reelsCount || 0) - reelsConsumed);
+
+                                account.lastUpdatedDate = today;
+                                dataChanged = true;
+                            }
+                        }
+                    });
+                });
+            });
+
+            if (dataChanged) {
+                saveData();
+                showToast('Estoque atualizado em todos os celulares!');
+            }
+        }
+
+        // --- Renderização ---
+        function renderApp() {
+            const container = document.getElementById('nichesContainer');
+            const emptyState = document.getElementById('emptyState');
+            const currentProfile = getCurrentProfile();
+            
+            container.innerHTML = '';
+
+            if (!currentProfile || currentProfile.niches.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            currentProfile.niches.forEach(niche => {
+                const nicheEl = document.createElement('div');
+                nicheEl.className = 'bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden';
+                
+                nicheEl.innerHTML = `
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                        <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                            <i class="fas fa-folder text-brand-500"></i> ${niche.name}
+                        </h2>
+                        <div class="flex items-center gap-2">
+                            <button onclick="openShareNicheModal('${niche.id}')" class="text-gray-400 hover:text-blue-500 transition-colors p-1" title="Compartilhar Nicho">
+                                <i class="fas fa-share-alt"></i>
+                            </button>
+                            <div class="h-4 w-px bg-gray-300 mx-1"></div>
+                            <button onclick="openAddAccountModal('${niche.id}')" class="text-xs bg-brand-100 text-brand-700 px-3 py-1.5 rounded-full font-medium hover:bg-brand-200 transition-colors">
+                                + Add Conta
+                            </button>
+                            <div class="h-4 w-px bg-gray-300 mx-1"></div>
+                            <button onclick="openEditNicheModal('${niche.id}')" class="text-gray-400 hover:text-brand-500 transition-colors p-1" title="Editar Nicho">
+                                <i class="fas fa-pen"></i>
+                            </button>
+                            <button onclick="deleteNiche('${niche.id}')" class="text-gray-400 hover:text-red-500 transition-colors p-1" title="Excluir Nicho">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${niche.accounts.map(acc => getAccountCardHTML(niche.id, acc)).join('')}
+                        ${niche.accounts.length === 0 ? '<p class="text-sm text-gray-400 col-span-full italic py-2">Nenhuma conta neste nicho.</p>' : ''}
+                    </div>
+                `;
+                container.appendChild(nicheEl);
+            });
+        }
+
+        // --- Helpers de UI ---
+        function generateProgressBar(label, icon, count, rate, total, colorBase) {
+            const current = parseFloat(count || 0);
+            const daily = parseFloat(rate || 0);
+            
+            if (current <= 0) {
+                 return `
+                    <div class="mb-3 last:mb-0 opacity-50">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-bold text-gray-500 flex items-center gap-1">
+                                <i class="fas ${icon} text-gray-400 w-4 text-center"></i> ${label}
+                            </span>
+                            <span class="text-xs text-gray-400 italic">Vazio</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const max = parseFloat(total || (current > 0 ? current : 1));
+            const used = max - current;
+            const daysRemaining = daily > 0 ? current / daily : 0;
+            const daysRounded = Math.floor(daysRemaining);
+
+            const endDate = new Date();
+            endDate.setDate(endDate.getDate() + daysRounded);
+            const dateStr = endDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
+            let percentage = (used / max) * 100;
+            if (percentage < 0) percentage = 0;
+            if (percentage > 100) percentage = 100;
+
+            let barColor = `bg-${colorBase}-500`;
+            let textColor = 'text-gray-500';
+            
+            let durationText = `${daysRounded}d <span class="text-[10px] text-gray-400 font-normal">(${dateStr})</span>`;
+
+            if (percentage > 75) {
+                barColor = 'bg-red-500';
+                textColor = 'text-red-600'; 
+            } else if (percentage > 40) {
+                barColor = 'bg-yellow-500';
+                textColor = 'text-yellow-600';
+            }
+
+            return `
+                <div class="mb-3 last:mb-0">
+                    <div class="flex justify-between items-end mb-1">
+                        <span class="text-xs font-bold text-gray-700 flex items-center gap-1">
+                            <i class="fas ${icon} text-${colorBase}-500 w-4 text-center"></i> ${Math.floor(current)} <span class="font-normal text-gray-400 text-[10px]">(${daily}/d)</span>
+                        </span>
+                        <span class="text-xs ${textColor} text-right leading-tight">${durationText}</span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                        <div class="${barColor} h-1.5 rounded-full transition-all duration-500" style="width: ${percentage}%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getAccountCardHTML(nicheId, account) {
+            const avatarSrc = account.avatar || '';
+            const avatarDisplay = avatarSrc 
+                ? `<img src="${avatarSrc}" class="w-full h-full object-cover">` 
+                : `<div class="w-full h-full bg-gradient-to-br from-gray-200 to-gray-300 flex items-center justify-center text-gray-500"><i class="fas fa-user"></i></div>`;
+
+            let statusIconHTML = '';
+            if (account.status && account.status !== '') {
+                const statusMap = {
+                    'verified': { icon: 'fa-check-circle', color: 'text-blue-500', bg: 'bg-white' },
+                    'warning': { icon: 'fa-exclamation-triangle', color: 'text-yellow-500', bg: 'bg-white' },
+                    'star': { icon: 'fa-star', color: 'text-amber-400', bg: 'bg-white' },
+                    'error': { icon: 'fa-times-circle', color: 'text-red-500', bg: 'bg-white' },
+                    'growth': { icon: 'fa-arrow-trend-up', color: 'text-green-500', bg: 'bg-white' }
+                };
+                const s = statusMap[account.status];
+                if (s) {
+                    statusIconHTML = `
+                        <div class="absolute -bottom-1 -right-1 ${s.bg} rounded-full border-2 border-white shadow-sm flex items-center justify-center w-6 h-6 z-10">
+                            <i class="fas ${s.icon} ${s.color} text-xs"></i>
+                        </div>
+                    `;
+                }
+            }
+
+            let notesHtml = '';
+            if (account.notes && account.notes.trim() !== '') {
+                notesHtml = `
+                    <div class="mt-3 bg-yellow-50 p-2 rounded border border-yellow-100 text-xs text-gray-600 relative group/note">
+                        <div class="flex items-start gap-2">
+                            <i class="fas fa-sticky-note text-yellow-400 mt-0.5"></i>
+                            <span class="whitespace-pre-wrap line-clamp-2 hover:line-clamp-none transition-all cursor-default" title="${account.notes}">${account.notes}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const postsHtml = generateProgressBar('Posts', 'fa-images', account.postsCount, account.dailyRate, account.totalPosts, 'blue');
+            const reelsHtml = generateProgressBar('Reels', 'fa-video', account.reelsCount, account.reelsDailyRate, account.totalReels, 'pink');
+
+            return `
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm hover:shadow-md card-transition flex flex-col gap-3 relative h-full justify-between">
+                    <div>
+                        <div class="flex items-start justify-between border-b border-gray-50 pb-3 mb-1">
+                            <div class="flex items-center gap-3">
+                                <div class="relative w-10 h-10 flex-shrink-0">
+                                    <div class="w-10 h-10 rounded-full overflow-hidden shadow-sm ring-2 ring-white">
+                                        ${avatarDisplay}
+                                    </div>
+                                    ${statusIconHTML}
+                                </div>
+                                <div class="overflow-hidden">
+                                    <h4 class="font-bold text-gray-900 leading-tight truncate pr-1 text-sm" title="${account.name}">${account.name}</h4>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center gap-1 bg-gray-50 rounded-lg p-1 border border-gray-100">
+                                <button onclick="openEditAccountModal('${nicheId}', '${account.id}')" class="w-6 h-6 flex items-center justify-center rounded hover:bg-white text-gray-400 hover:text-brand-500 transition-colors" title="Editar">
+                                    <i class="fas fa-pen text-[10px]"></i>
+                                </button>
+                                <div class="w-px h-3 bg-gray-200"></div>
+                                <button onclick="deleteAccount('${nicheId}', '${account.id}')" class="w-6 h-6 flex items-center justify-center rounded hover:bg-white text-gray-400 hover:text-red-500 transition-colors" title="Excluir">
+                                    <i class="fas fa-trash text-[10px]"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mt-1">
+                            ${postsHtml}
+                            ${reelsHtml}
+                        </div>
+                    </div>
+                    ${notesHtml}
+                </div>
+            `;
+        }
+
+        // --- Ações do Usuário (Nichos) ---
+        function openCreateNicheModal() {
+            document.getElementById('nicheModalTitle').innerText = 'Adicionar Novo Nicho';
+            document.getElementById('nicheNameInput').value = '';
+            document.getElementById('nicheIdInput').value = '';
+            openModal('nicheModal');
+        }
+
+        function openEditNicheModal(nicheId) {
+            const profile = getCurrentProfile();
+            if (!profile) return;
+            const niche = profile.niches.find(n => n.id === nicheId);
+            if (!niche) return;
+
+            document.getElementById('nicheModalTitle').innerText = 'Editar Nicho';
+            document.getElementById('nicheNameInput').value = niche.name;
+            document.getElementById('nicheIdInput').value = nicheId;
+            openModal('nicheModal');
+        }
+
+        function handleSaveNiche(e) {
+            e.preventDefault();
+            const name = document.getElementById('nicheNameInput').value;
+            const id = document.getElementById('nicheIdInput').value;
+            const profile = getCurrentProfile();
+
+            if (!profile) {
+                showToast("Erro: Nenhum perfil de celular selecionado. A página será recarregada para corrigir.");
+                setTimeout(() => location.reload(), 2000);
+                return;
+            }
+
+            if (id) {
+                const nicheIndex = profile.niches.findIndex(n => n.id === id);
+                if (nicheIndex > -1) {
+                    profile.niches[nicheIndex].name = name;
+                }
+            } else {
+                const newNiche = {
+                    id: Date.now().toString(),
+                    name: name,
+                    accounts: []
+                };
+                profile.niches.push(newNiche);
+            }
+            
+            saveData();
+            closeModal('nicheModal');
+        }
+
+        function deleteNiche(id) {
+            showConfirmation("Isso apagará todas as contas deste nicho permanentemente.", () => {
+                const profile = getCurrentProfile();
+                if (profile) {
+                    profile.niches = profile.niches.filter(n => n.id !== id);
+                    saveData();
+                    showToast('Nicho excluído.');
+                }
+            });
+        }
+
+        // --- Ações do Usuário (Contas) ---
+        let tempAvatarBase64 = null;
+
+        function clearFileInput() {
+            const input = document.getElementById('accountImageInput');
+            if (input) input.value = '';
+        }
+
+        function openAddAccountModal(nicheId) {
+            document.getElementById('accountModalTitle').innerText = 'Adicionar Conta';
+            document.getElementById('accountNicheId').value = nicheId;
+            document.getElementById('accountId').value = '';
+            document.getElementById('accountNameInput').value = '';
+            
+            document.getElementById('accountPostsInput').value = '';
+            document.getElementById('accountRateInput').value = '1';
+            document.getElementById('accountReelsInput').value = '';
+            document.getElementById('accountReelsRateInput').value = '0.5';
+            document.getElementById('accountNotesInput').value = '';
+            
+            document.querySelectorAll('input[name="accountStatus"]').forEach(el => el.checked = false);
+            document.getElementById('status_none').checked = true;
+
+            clearFileInput();
+            tempAvatarBase64 = null;
+            
+            document.getElementById('previewAvatar').src = '';
+            document.getElementById('previewAvatar').classList.add('hidden');
+            document.getElementById('avatarPlaceholder').classList.remove('hidden');
+            
+            openModal('accountModal');
+        }
+
+        function openEditAccountModal(nicheId, accountId) {
+            const profile = getCurrentProfile();
+            if (!profile) return;
+            const niche = profile.niches.find(n => n.id === nicheId);
+            const account = niche.accounts.find(a => a.id === accountId);
+
+            document.getElementById('accountModalTitle').innerText = 'Editar Conta';
+            document.getElementById('accountNicheId').value = nicheId;
+            document.getElementById('accountId').value = accountId;
+            document.getElementById('accountNameInput').value = account.name;
+            
+            document.getElementById('accountPostsInput').value = account.postsCount;
+            document.getElementById('accountRateInput').value = account.dailyRate;
+            document.getElementById('accountReelsInput').value = account.reelsCount || 0;
+            document.getElementById('accountReelsRateInput').value = account.reelsDailyRate || 0.5;
+            document.getElementById('accountNotesInput').value = account.notes || '';
+            
+            const currentStatus = account.status || '';
+            const statusRadio = document.querySelector(`input[name="accountStatus"][value="${currentStatus}"]`);
+            if (statusRadio) statusRadio.checked = true;
+            else document.getElementById('status_none').checked = true;
+
+            clearFileInput();
+            tempAvatarBase64 = account.avatar;
+
+            if (account.avatar) {
+                document.getElementById('previewAvatar').src = account.avatar;
+                document.getElementById('previewAvatar').classList.remove('hidden');
+                document.getElementById('avatarPlaceholder').classList.add('hidden');
+            } else {
+                document.getElementById('previewAvatar').classList.add('hidden');
+                document.getElementById('avatarPlaceholder').classList.remove('hidden');
+            }
+
+            openModal('accountModal');
+        }
+
+        function handleImagePreview(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        const MAX_WIDTH = 150;
+                        const scaleSize = MAX_WIDTH / img.width;
+                        canvas.width = MAX_WIDTH;
+                        canvas.height = img.height * scaleSize;
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        tempAvatarBase64 = canvas.toDataURL('image/jpeg', 0.8);
+                        
+                        document.getElementById('previewAvatar').src = tempAvatarBase64;
+                        document.getElementById('previewAvatar').classList.remove('hidden');
+                        document.getElementById('avatarPlaceholder').classList.add('hidden');
+                    }
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function handleSaveAccount(e) {
+            e.preventDefault();
+            const nicheId = document.getElementById('accountNicheId').value;
+            const accountId = document.getElementById('accountId').value;
+            const name = document.getElementById('accountNameInput').value;
+            
+            const posts = parseFloat(document.getElementById('accountPostsInput').value || 0);
+            const rate = parseFloat(document.getElementById('accountRateInput').value || 0);
+            const reels = parseFloat(document.getElementById('accountReelsInput').value || 0);
+            const reelsRate = parseFloat(document.getElementById('accountReelsRateInput').value || 0);
+            const notes = document.getElementById('accountNotesInput').value;
+            
+            const statusEl = document.querySelector('input[name="accountStatus"]:checked');
+            const status = statusEl ? statusEl.value : '';
+
+            const profile = getCurrentProfile();
+            if (!profile) return; 
+
+            const nicheIndex = profile.niches.findIndex(n => n.id === nicheId);
+            if (nicheIndex === -1) return;
+
+            const today = new Date().toISOString().split('T')[0];
+
+            if (accountId) {
+                const accIndex = profile.niches[nicheIndex].accounts.findIndex(a => a.id === accountId);
+                if (accIndex > -1) {
+                    const existingAcc = profile.niches[nicheIndex].accounts[accIndex];
+                    
+                    // LÓGICA DE HISTÓRICO: Calcular diferença positiva (adição)
+                    const postsDiff = posts - (existingAcc.postsCount || 0);
+                    const reelsDiff = reels - (existingAcc.reelsCount || 0);
+                    
+                    if (postsDiff > 0) logAction(profile, name, 'Posts', postsDiff);
+                    if (reelsDiff > 0) logAction(profile, name, 'Reels', reelsDiff);
+
+                    // Atualiza totais apenas se mudar
+                    const newTotalPosts = posts; 
+                    const newTotalReels = reels;
+                    
+                    profile.niches[nicheIndex].accounts[accIndex] = {
+                        ...existingAcc,
+                        name: name,
+                        postsCount: posts,
+                        totalPosts: newTotalPosts,
+                        dailyRate: rate,
+                        reelsCount: reels,
+                        totalReels: newTotalReels,
+                        reelsDailyRate: reelsRate,
+                        status: status,
+                        notes: notes,
+                        avatar: tempAvatarBase64,
+                        lastUpdatedDate: today 
+                    };
+                }
+            } else {
+                // Nova conta = Tudo é adição
+                if (posts > 0) logAction(profile, name, 'Posts', posts);
+                if (reels > 0) logAction(profile, name, 'Reels', reels);
+
+                const newAccount = {
+                    id: Date.now().toString(),
+                    name: name,
+                    postsCount: posts,
+                    totalPosts: posts,
+                    dailyRate: rate,
+                    reelsCount: reels,
+                    totalReels: reels,
+                    reelsDailyRate: reelsRate,
+                    status: status,
+                    notes: notes,
+                    avatar: tempAvatarBase64,
+                    lastUpdatedDate: today
+                };
+                profile.niches[nicheIndex].accounts.push(newAccount);
+            }
+
+            saveData();
+            closeModal('accountModal');
+        }
+
+        function deleteAccount(nicheId, accountId) {
+            showConfirmation("Tem certeza que deseja remover esta conta?", () => {
+                const profile = getCurrentProfile();
+                if (!profile) return;
+                
+                const nicheIndex = profile.niches.findIndex(n => n.id === nicheId);
+                if (nicheIndex > -1) {
+                    profile.niches[nicheIndex].accounts = profile.niches[nicheIndex].accounts.filter(a => a.id !== accountId);
+                    saveData();
+                    showToast('Conta removida.');
+                }
+            });
+        }
+
+        // --- Utilidades de UI ---
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            document.getElementById(id).classList.add('flex');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+            document.getElementById(id).classList.remove('flex');
+        }
+        
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded shadow-lg text-sm z-50 animate-bounce';
+            toast.innerText = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+    </script>
+</body>
+</html>
